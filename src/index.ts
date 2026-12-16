@@ -21,6 +21,7 @@ import { awayPage, homePage, reviewPage, settingsPage, staffPage } from './pages
 import { monthDays, submitPage } from './pages/submit.js';
 import type { TimeRange } from './scheduler/types.js';
 import { listSquareMembers } from './square/index.js';
+import { ensureTicker } from './ticker.js';
 import { loadSettings, saveSettings, toStoreSettings, type AppSettings } from './settings.js';
 
 class HttpError extends Error {
@@ -303,6 +304,7 @@ async function handleApi(env: Env, url: URL, body: Record<string, unknown>, ctx:
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    ctx.waitUntil(ensureTicker(env));
     try {
       if (url.pathname === '/interactions' && request.method === 'POST') {
         const raw = await request.text();
@@ -334,3 +336,5 @@ export default {
     ctx.waitUntil(registerCommands(env, Object.values(COMMANDS)));
   },
 } satisfies ExportedHandler<Env>;
+
+export { DailyTicker } from './ticker.js';

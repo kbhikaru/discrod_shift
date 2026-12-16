@@ -43,3 +43,9 @@ export function dailyActions(
   if (day === s.deadlineDay) out.push('deadline');
   return out;
 }
+
+/** now より後の、いちばん近い 9:00 JST（= 0:00 UTC）のミリ秒 */
+export function nextNineJst(now: number): number {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+}

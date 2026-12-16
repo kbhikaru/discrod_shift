@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { signLink, verifyLink } from '../src/auth.js';
-import { dailyActions, nextMonth, todayJst } from '../src/flow/dates.js';
+import { dailyActions, nextMonth, nextNineJst, todayJst } from '../src/flow/dates.js';
 import { findOpenGaps } from '../src/flow/gaps.js';
 import { splitMessage } from '../src/discord/api.js';
 import { DEFAULT_SETTINGS, toStoreSettings, validateSettings } from '../src/settings.js';
@@ -57,4 +57,15 @@ it('長いメッセージは2000文字以内に分ける', () => {
   const parts = splitMessage(Array(200).fill('1/1(金) Aさん 11:00–19:00').join('\n'));
   expect(parts.length).toBeGreaterThan(1);
   expect(parts.every((p) => p.length <= 1900)).toBe(true);
+});
+
+describe('nextNineJst', () => {
+  it('次の 9:00 JST を返す', () => {
+    // 2026-12-16 18:00 JST = 09:00 UTC → 翌 12-17 9:00 JST
+    expect(new Date(nextNineJst(Date.UTC(2026, 11, 16, 9))).toISOString()).toBe('2026-12-17T00:00:00.000Z');
+    // 2026-12-31 08:59 JST → 当日 9:00 JST
+    expect(new Date(nextNineJst(Date.UTC(2026, 11, 30, 23, 59))).toISOString()).toBe('2026-12-31T00:00:00.000Z');
+    // ちょうど 9:00 JST → 翌日
+    expect(new Date(nextNineJst(Date.UTC(2026, 11, 31, 0))).toISOString()).toBe('2027-01-01T00:00:00.000Z');
+  });
 });

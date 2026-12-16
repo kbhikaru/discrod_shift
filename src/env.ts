@@ -1,5 +1,9 @@
+import type { DailyTicker } from './ticker.js';
+
 export interface Env {
   DB: D1Database;
+  /** 毎朝 9:00 の日次処理を動かす目覚まし（Durable Object） */
+  TICKER?: DurableObjectNamespace<DailyTicker>;
   PUBLIC_BASE_URL: string;
   DISCORD_APP_ID: string;
   DISCORD_PUBLIC_KEY: string;

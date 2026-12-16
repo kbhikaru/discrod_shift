@@ -63,7 +63,7 @@ Discord の標準 UI（ボタン・セレクト・モーダル）は1回に入�
 |---|---|---|
 | ボット本体 | Cloudflare Workers（Discord Interactions を HTTP で受ける） | 常時起動サーバー不要、ほぼ無料 |
 | データ | Cloudflare D1（SQLite） | マスタ・希望・シフト案を保存 |
-| 定期実行 | Workers Cron Triggers | 募集開始・リマインド・締切処理 |
+| 定期実行 | Durable Object のアラーム（毎朝 9:00 JST） | 募集開始・リマインド・締切処理。無料プランの Cron 枠（アカウントで5つ）を他サービスが使っているため Cron Triggers は使わない |
 | 入力ページ | 同じ Worker が配信する小さな Web ページ | スマホでカレンダー入力 |
 | Square 連携 | Labor API: `CreateScheduledShift` / `BulkPublishScheduledShifts` / `UpdateScheduledShift` | 確定シフトを登録・公開・変更 |
 

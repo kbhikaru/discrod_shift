@@ -11,8 +11,10 @@
       "migrations_dir": "migrations"
     }
   ],
-  // 毎日 9:00 JST（0:00 UTC）に、募集開始・リマインド・締切の処理を行う
-  "triggers": { "crons": ["0 0 * * *"] },
+  // 毎日 9:00 JST に募集開始・リマインド・締切の処理を行う。
+  // 無料プランの Cron 枠（アカウントで5つ）が埋まっているので、Durable Object のアラームで動かす
+  "durable_objects": { "bindings": [{ "name": "TICKER", "class_name": "DailyTicker" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyTicker"] }],
   "vars": {
     // 公開URL（入力ページのリンクに使う）。デプロイ後に設定する
     "PUBLIC_BASE_URL": "https://discord-shift.kb-hikaru.workers.dev"
