@@ -1,0 +1,20 @@
+{
+  "submit": {
+    "name": "shift-submit",
+    "name_localizations": { "ja": "シフト提出" },
+    "description": "Submit your shift availability",
+    "description_localizations": { "ja": "来月のシフト希望を入力する（店主は不在日を入力）" }
+  },
+  "status": {
+    "name": "shift-status",
+    "name_localizations": { "ja": "提出状況" },
+    "description": "Show submission status (owner only)",
+    "description_localizations": { "ja": "提出状況を見る（店主のみ）" }
+  },
+  "admin": {
+    "name": "shift-admin",
+    "name_localizations": { "ja": "シフト管理" },
+    "description": "Open the admin page (owner only)",
+    "description_localizations": { "ja": "管理画面を開く（店主のみ）" }
+  }
+}

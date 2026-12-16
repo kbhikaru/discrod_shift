@@ -5,10 +5,17 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply discord-shift --local",
+    "db:migrate": "wrangler d1 migrations apply discord-shift --remote",
+    "register-commands": "node scripts/register-commands.mjs"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
     "typescript": "^5.6.0",
-    "vitest": "^2.1.0"
+    "vitest": "^2.1.0",
+    "wrangler": "^4.173.1"
   }
 }
