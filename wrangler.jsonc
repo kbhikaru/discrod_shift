@@ -7,7 +7,7 @@
     {
       "binding": "DB",
       "database_name": "discord-shift",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "94e36b62-e7d0-4ac1-809d-7d74c205202f",
       "migrations_dir": "migrations"
     }
   ],
@@ -15,7 +15,7 @@
   "triggers": { "crons": ["0 0 * * *"] },
   "vars": {
     // 公開URL（入力ページのリンクに使う）。デプロイ後に設定する
-    "PUBLIC_BASE_URL": "https://discord-shift.example.workers.dev"
+    "PUBLIC_BASE_URL": "https://discord-shift.kb-hikaru.workers.dev"
   }
   // 秘密情報は `wrangler secret put` で登録する:
   //   DISCORD_APP_ID, DISCORD_PUBLIC_KEY, DISCORD_BOT_TOKEN,

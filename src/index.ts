@@ -1,5 +1,7 @@
 import { verifyLink, type LinkClaims } from './auth.js';
 import * as db from './db.js';
+import { registerCommands } from './discord/api.js';
+import { COMMANDS } from './discord/commands.js';
 import { handleInteraction } from './discord/interactions.js';
 import { verifyDiscordRequest } from './discord/verify.js';
 import type { Env } from './env.js';
@@ -311,7 +313,7 @@ export default {
           raw,
         );
         if (!ok) return new Response('invalid request signature', { status: 401 });
-        return await handleInteraction(env, JSON.parse(raw));
+        return await handleInteraction(env, JSON.parse(raw), ctx);
       }
       if (url.pathname.startsWith('/api/') && request.method === 'POST') {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
@@ -329,5 +331,6 @@ export default {
 
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(runDaily(env).then((log) => console.log('daily', log)));
+    ctx.waitUntil(registerCommands(env, Object.values(COMMANDS)));
   },
 } satisfies ExportedHandler<Env>;

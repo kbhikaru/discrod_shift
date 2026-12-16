@@ -81,3 +81,17 @@ export async function sendDm(env: Env, userId: string, p: MessagePayload): Promi
 export function ephemeral(p: MessagePayload): Response {
   return Response.json({ type: 4, data: { ...toBody(p), flags: 64 } });
 }
+
+/**
+ * スラッシュコマンドを Discord に登録する（何度呼んでも同じ結果になる）。
+ * Developer Portal で Interactions Endpoint URL を保存したとき（PING）と、毎日の定期実行で呼ぶ。
+ */
+export async function registerCommands(env: Env, commands: unknown[]): Promise<void> {
+  if (!env.DISCORD_BOT_TOKEN || !env.DISCORD_APP_ID) return;
+  const res = await fetch(`${API}/applications/${env.DISCORD_APP_ID}/commands`, {
+    method: 'PUT',
+    headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(commands),
+  });
+  if (!res.ok) console.error('register commands failed', res.status, await res.text());
+}

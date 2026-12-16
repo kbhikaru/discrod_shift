@@ -1,6 +1,6 @@
 # 導入手順
 
-所要時間の目安: 30分。Discord と Cloudflare の管理画面での作業があります。
+所要時間の目安: 30分。Discord・Cloudflare・Square の管理画面での作業だけで、パソコンでのコマンド操作は不要です。
 
 ## 1. Discord でボットを作る
 
@@ -17,38 +17,40 @@
    - 自分（店主）のアイコンを右クリック →「ユーザーIDをコピー」→ `OWNER_DISCORD_USER_ID`
    - シフト用チャンネルを右クリック →「チャンネルIDをコピー」→ `SHIFT_CHANNEL_ID`
 
-## 2. Cloudflare に置く
+## 2. Cloudflare に置く（GitHub 連携）
 
-```bash
-npm install
-npx wrangler login
-npx wrangler d1 create discord-shift   # 表示された database_id を wrangler.jsonc に書く
-npm run db:migrate
-```
+データベース（D1 `discord-shift`）は作成・初期化済みで、ID は `wrangler.jsonc` に書いてある。
 
-秘密情報を登録（1つずつ聞かれるので貼り付ける）:
+1. Cloudflare ダッシュボード → **Workers & Pages** →「作成」→ **Workers** →「Git リポジトリをインポート」
+2. GitHub を連携し、リポジトリ `discrod_shift` を選ぶ
+3. 設定
+   - プロジェクト名（Worker 名）: `discord-shift`（`wrangler.jsonc` の name と同じにする）
+   - 本番ブランチ: 開発中のブランチ（`main` にマージ後は `main`）
+   - ビルドコマンド: 空欄 / デプロイコマンド: `npx wrangler deploy`（初期値のまま）
+4. 「保存してデプロイ」。以後、そのブランチに push するたびに自動で反映される
+5. 公開 URL: `https://discord-shift.kb-hikaru.workers.dev`
 
-```bash
-for k in DISCORD_APP_ID DISCORD_PUBLIC_KEY DISCORD_BOT_TOKEN OWNER_DISCORD_USER_ID SHIFT_CHANNEL_ID LINK_SIGNING_SECRET; do npx wrangler secret put $k; done
-```
+### 秘密情報・設定値
 
-`LINK_SIGNING_SECRET` は長いランダムな文字列にする（例: `openssl rand -hex 32` の結果）。
+Worker の **設定 → 変数とシークレット** で「シークレット」として追加する。
 
-```bash
-npm run deploy
-```
-
-表示された URL（`https://discord-shift.<アカウント>.workers.dev`）を `wrangler.jsonc` の `PUBLIC_BASE_URL` に書いて、もう一度 `npm run deploy`。
+| 名前 | 中身 |
+|---|---|
+| `DISCORD_APP_ID` | 手順1-2 |
+| `DISCORD_PUBLIC_KEY` | 手順1-2 |
+| `DISCORD_BOT_TOKEN` | 手順1-3 |
+| `OWNER_DISCORD_USER_ID` | 手順1-5 |
+| `SHIFT_CHANNEL_ID` | 手順1-5 |
+| `SQUARE_ACCESS_TOKEN` | 手順4 |
+| `SQUARE_LOCATION_ID` | 手順4 |
+| `LINK_SIGNING_SECRET` | 長いランダムな文字列（例: パスワード生成で作った40文字以上） |
 
 ## 3. Discord とつなぐ
 
-1. Developer Portal の **General Information → Interactions Endpoint URL** に
-   `https://discord-shift.<アカウント>.workers.dev/interactions` を入れて保存（保存できれば接続 OK）
-2. スラッシュコマンドを登録:
-
-```bash
-DISCORD_APP_ID=... DISCORD_BOT_TOKEN=... npm run register-commands
-```
+Developer Portal の **General Information → Interactions Endpoint URL** に
+`https://discord-shift.kb-hikaru.workers.dev/interactions` を入れて保存する。
+保存できれば接続 OK。このときボットがスラッシュコマンドを自動で登録する（毎朝9時にも再登録）。
+コマンドが出てこないときは Discord アプリを再起動する。
 
 ## 4. Square とつなぐ
 
@@ -57,12 +59,7 @@ DISCORD_APP_ID=... DISCORD_BOT_TOKEN=... npm run register-commands
    （自分の店のアカウント用のトークン。他人に見せない）
    - ボットが使う権限: シフトの読み書き（`TIMECARDS_READ` / `TIMECARDS_WRITE`）、チームメンバーの読み取り（`EMPLOYEES_READ`）
    - Production Access token はこれらの権限をすべて持つため、追加の設定は不要
-3. 登録:
-
-```bash
-npx wrangler secret put SQUARE_ACCESS_TOKEN
-npx wrangler secret put SQUARE_LOCATION_ID   # Square の店舗 ID（Square ダッシュボード → 店舗情報 で確認）
-```
+3. 手順2の「変数とシークレット」に `SQUARE_ACCESS_TOKEN` と `SQUARE_LOCATION_ID`（店舗 ID）を登録
 
 4. 管理画面の「スタッフ」で、各スタッフの「Square のチームメンバー」をプルダウンから選ぶ
 5. 店主のシフトも Square に載せたい場合は「ルール設定 → Square」で店主を選ぶ（初期値は「登録しない」）
