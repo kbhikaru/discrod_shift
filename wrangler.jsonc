@@ -3,6 +3,8 @@
   "name": "discord-shift",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  // 動作ログを Cloudflare に記録する（不具合の調査用。無料枠内）
+  "observability": { "enabled": true },
   "d1_databases": [
     {
       "binding": "DB",

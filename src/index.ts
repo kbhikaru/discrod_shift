@@ -314,8 +314,15 @@ export default {
           request.headers.get('X-Signature-Timestamp'),
           raw,
         );
-        if (!ok) return new Response('invalid request signature', { status: 401 });
-        return await handleInteraction(env, JSON.parse(raw), ctx);
+        if (!ok) {
+          console.warn('interaction: invalid signature');
+          return new Response('invalid request signature', { status: 401 });
+        }
+        const interaction = JSON.parse(raw);
+        console.log('interaction', interaction.type, interaction.data?.name ?? interaction.data?.custom_id ?? '');
+        const res = await handleInteraction(env, interaction, ctx);
+        console.log('interaction reply', res.status);
+        return res;
       }
       if (url.pathname.startsWith('/api/') && request.method === 'POST') {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
