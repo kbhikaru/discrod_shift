@@ -106,7 +106,34 @@ export async function checkDiscordConfig(env: Env): Promise<void> {
   if (!env.DISCORD_BOT_TOKEN) return console.warn('config: DISCORD_BOT_TOKEN がありません');
   const res = await fetch(`${API}/applications/@me`, { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` } });
   if (!res.ok) return console.warn('config: ボットトークンが無効です', res.status);
-  const app = (await res.json()) as { id: string; name: string; verify_key: string };
+  const app = (await res.json()) as {
+    id: string;
+    name: string;
+    verify_key: string;
+    interactions_endpoint_url?: string | null;
+    approximate_guild_count?: number;
+    install_params?: unknown;
+    integration_types_config?: unknown;
+  };
+  console.log(
+    'config: discord app',
+    JSON.stringify({
+      endpoint: app.interactions_endpoint_url ?? null,
+      guilds: app.approximate_guild_count ?? null,
+      install_params: app.install_params ?? null,
+      integration_types: app.integration_types_config ?? null,
+    }),
+  );
+  const g = await fetch(`${API}/users/@me/guilds`, { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` } });
+  if (g.ok) {
+    const guilds = (await g.json()) as { id: string; name: string }[];
+    console.log('config: bot guilds', JSON.stringify(guilds.map((x) => `${x.name}(${x.id})`)));
+  } else console.warn('config: bot guilds failed', g.status);
+  const cmds = await fetch(`${API}/applications/${app.id}/commands`, { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` } });
+  if (cmds.ok) {
+    const list = (await cmds.json()) as { id: string; name: string; contexts?: unknown; integration_types?: unknown }[];
+    console.log('config: global commands', JSON.stringify(list.map((c) => [c.name, c.id, c.contexts ?? null, c.integration_types ?? null])));
+  }
   const appIdOk = app.id === env.DISCORD_APP_ID?.trim();
   const keyOk = app.verify_key === env.DISCORD_PUBLIC_KEY?.trim();
   const msg = `config: token→${app.name}(${app.id}) appId=${appIdOk ? 'OK' : `NG(${env.DISCORD_APP_ID})`} publicKey=${keyOk ? 'OK' : 'NG'}`;
