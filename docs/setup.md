@@ -55,6 +55,8 @@ DISCORD_APP_ID=... DISCORD_BOT_TOKEN=... npm run register-commands
 1. https://developer.squareup.com/apps →「+」でアプリを作る（名前は例: Discord シフト）
 2. 画面上部を **Production** に切り替え、**Credentials → Production Access token** を控える
    （自分の店のアカウント用のトークン。他人に見せない）
+   - ボットが使う権限: シフトの読み書き（`TIMECARDS_READ` / `TIMECARDS_WRITE`）、チームメンバーの読み取り（`EMPLOYEES_READ`）
+   - Production Access token はこれらの権限をすべて持つため、追加の設定は不要
 3. 登録:
 
 ```bash
