@@ -94,4 +94,23 @@ export async function registerCommands(env: Env, commands: unknown[]): Promise<v
     body: JSON.stringify(commands),
   });
   if (!res.ok) console.error('register commands failed', res.status, await res.text());
+  else console.log('commands registered for app', env.DISCORD_APP_ID);
 }
+
+/**
+ * 登録された Discord の値が同じアプリのものかを確かめてログに出す（PING のとき）。
+ * ボットトークンから分かるアプリと、DISCORD_APP_ID・DISCORD_PUBLIC_KEY を突き合わせる。
+ * どれも公開してよい値（アプリ ID・公開キー）だけを比べ、トークン自体は出さない。
+ */
+export async function checkDiscordConfig(env: Env): Promise<void> {
+  if (!env.DISCORD_BOT_TOKEN) return console.warn('config: DISCORD_BOT_TOKEN がありません');
+  const res = await fetch(`${API}/applications/@me`, { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` } });
+  if (!res.ok) return console.warn('config: ボットトークンが無効です', res.status);
+  const app = (await res.json()) as { id: string; name: string; verify_key: string };
+  const appIdOk = app.id === env.DISCORD_APP_ID?.trim();
+  const keyOk = app.verify_key === env.DISCORD_PUBLIC_KEY?.trim();
+  const msg = `config: token→${app.name}(${app.id}) appId=${appIdOk ? 'OK' : `NG(${env.DISCORD_APP_ID})`} publicKey=${keyOk ? 'OK' : 'NG'}`;
+  if (appIdOk && keyOk) console.log(msg);
+  else console.warn(msg);
+}
+

@@ -3,7 +3,7 @@ import type { Env } from '../env.js';
 import { monthLabel } from '../flow/dates.js';
 import { ownerLink, submitLink } from '../flow/links.js';
 import { SUBMIT_BUTTON_ID } from '../flow/period.js';
-import { ephemeral, registerCommands } from './api.js';
+import { checkDiscordConfig, ephemeral, registerCommands } from './api.js';
 import { COMMANDS } from './commands.js';
 
 interface Interaction {
@@ -23,6 +23,7 @@ export async function handleInteraction(env: Env, i: Interaction, ctx?: Executio
   if (i.type === 1) {
     // PING: Developer Portal で接続先 URL を保存したときに届く。ついでにコマンドを登録する
     ctx?.waitUntil(registerCommands(env, Object.values(COMMANDS)));
+    ctx?.waitUntil(checkDiscordConfig(env).catch((e) => console.error('config check', e)));
     return Response.json({ type: 1 });
   }
 
