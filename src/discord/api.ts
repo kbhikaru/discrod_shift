@@ -141,3 +141,16 @@ export async function checkDiscordConfig(env: Env): Promise<void> {
   else console.warn(msg);
 }
 
+/** ボットがサーバーに入っていて、シフト用チャンネルを見られるかをログに出す（店主が管理画面を開いたとき） */
+export async function checkChannelAccess(env: Env): Promise<void> {
+  if (!env.DISCORD_BOT_TOKEN) return;
+  const auth = { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` };
+  const g = await fetch(`${API}/users/@me/guilds`, { headers: auth });
+  const guilds = g.ok ? ((await g.json()) as { name: string }[]).map((x) => x.name) : `failed ${g.status}`;
+  const c = await fetch(`${API}/channels/${env.SHIFT_CHANNEL_ID}`, { headers: auth });
+  const ch = c.ok ? ((await c.json()) as { name?: string }).name : null;
+  const msg = `access: guilds=${JSON.stringify(guilds)} shiftChannel=${ch ? `OK(#${ch})` : `NG(${c.status})`}`;
+  if (ch && Array.isArray(guilds) && guilds.length) console.log(msg);
+  else console.warn(msg);
+}
+

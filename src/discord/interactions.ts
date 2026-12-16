@@ -3,7 +3,7 @@ import type { Env } from '../env.js';
 import { monthLabel } from '../flow/dates.js';
 import { ownerLink, submitLink } from '../flow/links.js';
 import { SUBMIT_BUTTON_ID } from '../flow/period.js';
-import { checkDiscordConfig, ephemeral, registerCommands } from './api.js';
+import { checkChannelAccess, checkDiscordConfig, ephemeral, registerCommands } from './api.js';
 import { COMMANDS } from './commands.js';
 
 interface Interaction {
@@ -39,6 +39,7 @@ export async function handleInteraction(env: Env, i: Interaction, ctx?: Executio
       return isOwner ? ownerSubmit(env) : staffSubmit(env, user.id, displayName);
     case COMMANDS.admin.name:
       if (!isOwner) return ephemeral({ content: 'このコマンドは店主だけが使えます。' });
+      ctx?.waitUntil(checkChannelAccess(env).catch((e) => console.error('access check', e)));
       return ephemeral({ content: '管理画面のリンクです（7日間有効）。', buttons: [{ label: '管理画面を開く', url: await ownerLink(env) }] });
     case COMMANDS.status.name:
       if (!isOwner) return ephemeral({ content: 'このコマンドは店主だけが使えます。' });
