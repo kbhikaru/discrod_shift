@@ -4,6 +4,7 @@ import type { Env } from '../env.js';
 import { buildSchedule } from '../scheduler/scheduler.js';
 import { formatMinutes } from '../scheduler/time.js';
 import { loadSettings, toStoreSettings } from '../settings.js';
+import { syncMonthToSquare } from '../square/index.js';
 import { dailyActions, dateLabel, monthLabel, nextMonth, prevMonth, todayJst } from './dates.js';
 import { findOpenGaps } from './gaps.js';
 import { ownerLink, submitLink } from './links.js';
@@ -100,18 +101,43 @@ export async function maybeAutoGenerate(env: Env, month: string): Promise<boolea
 
 export class PublishError extends Error {}
 
-/** シフトを確定し、チャンネルに投稿する（Square への登録は Phase 3 で追加） */
-export async function publish(env: Env, month: string): Promise<void> {
-  const [shifts, closures, staff, settings, closed] = await Promise.all([
+export interface PublishReport {
+  /** 画面に出すメッセージ */
+  message: string;
+  warnings: string[];
+}
+
+/**
+ * シフトを確定する: Square に登録・公開 → チャンネルに投稿。
+ * 確定後に手直しした場合も、もう一度呼ぶと差分だけ Square に反映して再投稿する。
+ */
+export async function publish(env: Env, month: string): Promise<PublishReport> {
+  const [shifts, closures, staff, settings, closed, before] = await Promise.all([
     db.listShifts(env.DB, month),
     db.listClosures(env.DB, month),
     db.listStaff(env.DB),
     loadSettings(env.DB),
     db.listClosedDates(env.DB),
+    db.getPeriod(env.DB, month),
   ]);
   const gaps = findOpenGaps(month, toStoreSettings(settings, closed.map((c) => c.date)), shifts, closures);
   if (gaps.length) {
     throw new PublishError(`まだ決まっていない時間帯が ${gaps.length} 件あります（店主が入る / 休みにする を選んでください）`);
+  }
+
+  const sq = await syncMonthToSquare(env, month);
+  let squareLine: string;
+  let warnings: string[] = [];
+  if ('skipped' in sq) {
+    squareLine = 'Square は未設定のため登録していません';
+  } else {
+    warnings = sq.warnings;
+    if (sq.error) {
+      throw new PublishError(
+        `Square への反映が途中で止まりました: ${sq.error}\n（登録済みの分は保存されています。もう一度押すと続きから反映します）`,
+      );
+    }
+    squareLine = `Square: 新規 ${sq.created}件 / 更新 ${sq.updated}件 / 削除 ${sq.deleted}件 / 公開 ${sq.published}件`;
   }
   await db.setPeriod(env.DB, month, 'published');
 
@@ -128,9 +154,14 @@ export async function publish(env: Env, month: string): Promise<void> {
     byDate.set(c.date, list);
   }
   const lines = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([d, l]) => `${dateLabel(d)} ${l.join(' / ')}`);
-  await postToChannel(env, env.SHIFT_CHANNEL_ID, {
-    content: [`✅ **${monthLabel(month)}のシフトが確定しました**`, '```', ...lines, '```'].join('\n'),
-  });
+  const title = before === 'published' ? `🔄 **${monthLabel(month)}のシフトが更新されました**` : `✅ **${monthLabel(month)}のシフトが確定しました**`;
+  await postToChannel(env, env.SHIFT_CHANNEL_ID, { content: [title, '```', ...lines, '```'].join('\n') });
+  if (warnings.length) {
+    await sendDm(env, env.OWNER_DISCORD_USER_ID, {
+      content: [`⚠️ ${monthLabel(month)}のシフトを Square に反映するときの注意:`, ...warnings.map((w) => `・${w}`)].join('\n'),
+    });
+  }
+  return { message: `確定してチャンネルに投稿しました。${squareLine}`, warnings };
 }
 
 /** 毎日の定期実行 */

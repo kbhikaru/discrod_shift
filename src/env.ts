@@ -10,4 +10,10 @@ export interface Env {
   SHIFT_CHANNEL_ID: string;
   /** リンク署名用のランダムな文字列 */
   LINK_SIGNING_SECRET: string;
+  /** Square のアクセストークン（未設定なら Square には送らない） */
+  SQUARE_ACCESS_TOKEN?: string;
+  /** シフトを登録する Square の店舗 ID */
+  SQUARE_LOCATION_ID?: string;
+  /** 動作確認用に Square API の向き先を変える（通常は未設定） */
+  SQUARE_API_BASE?: string;
 }

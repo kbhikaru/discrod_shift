@@ -16,6 +16,8 @@ export interface AppSettings {
   maxShiftHours: number;
   minShiftHours: number;
   weekStartsOn: Weekday;
+  /** 店主のシフトも Square に登録する場合の、店主の Square チームメンバー ID（null = 登録しない） */
+  squareOwnerTeamMemberId: string | null;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   maxShiftHours: 8,
   minShiftHours: 2,
   weekStartsOn: 1,
+  squareOwnerTeamMemberId: null,
 };
 
 export const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof AppSettings)[];
@@ -78,6 +81,9 @@ export function validateSettings(s: AppSettings): void {
   s.handoverPoints.forEach(toMinutes);
   if (!(s.minShiftHours > 0 && s.minShiftHours <= s.soloMaxHours && s.soloMaxHours <= s.maxShiftHours)) {
     throw new Error('時間の設定は「最短 ≦ 店主不在日の最長 ≦ 店主がいる日の最長」にしてください');
+  }
+  if (s.squareOwnerTeamMemberId !== null && typeof s.squareOwnerTeamMemberId !== 'string') {
+    throw new Error('店主の Square チームメンバーの指定が正しくありません');
   }
 }
 

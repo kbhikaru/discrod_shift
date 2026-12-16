@@ -62,7 +62,20 @@ render();
 
 // ---------------- スタッフ ----------------
 
-export function staffPage(p: { token: string; staff: StaffRow[]; pending: PendingMember[] }): Response {
+export interface SquareMemberOption {
+  id: string;
+  name: string;
+}
+
+function squareMemberField(name: string, members: SquareMemberOption[], value: string | null | undefined, emptyLabel: string) {
+  if (!members.length) return html`<input name="${name}" value="${value ?? ''}" placeholder="Square 未設定">`;
+  const known = members.some((m) => m.id === value);
+  return html`<select name="${name}"><option value="">${emptyLabel}</option>
+    ${members.map((m) => html`<option value="${m.id}" ${m.id === value ? 'selected' : ''}>${m.name}</option>`)}
+    ${value && !known ? html`<option value="${value}" selected>${value}（Square に見つかりません）</option>` : ''}</select>`;
+}
+
+export function staffPage(p: { token: string; staff: StaffRow[]; pending: PendingMember[]; squareMembers: SquareMemberOption[] }): Response {
   const form = (s: Partial<StaffRow>, idx: string) => html`
 <form class="staff-form" data-id="${s.id ?? ''}" onsubmit="event.preventDefault();saveStaff(this)">
   <div class="grid">
@@ -76,7 +89,7 @@ export function staffPage(p: { token: string; staff: StaffRow[]; pending: Pendin
     <div><label>連勤の上限（任意）</label><input name="maxConsecutiveDays" type="number" value="${s.maxConsecutiveDays ?? ''}"></div>
     <div><label>時給（円）</label><input name="hourlyWage" type="number" value="${s.hourlyWage ?? ''}"></div>
     <div><label>Discord ユーザーID</label><input name="discordUserId" value="${s.discordUserId ?? ''}" id="dc-${idx}"></div>
-    <div><label>Square チームメンバーID</label><input name="squareTeamMemberId" value="${s.squareTeamMemberId ?? ''}"></div>
+    <div><label>Square のチームメンバー</label>${squareMemberField('squareTeamMemberId', p.squareMembers, s.squareTeamMemberId, '（未連携）')}</div>
   </div>
   <div style="margin-top:8px"><button class="primary">保存</button></div>
 </form>`;
@@ -108,7 +121,12 @@ async function saveStaff(f){const d=Object.fromEntries(new FormData(f));d.id=f.d
 
 // ---------------- ルール設定 ----------------
 
-export function settingsPage(p: { token: string; settings: AppSettings; closedDates: { date: string; note: string | null }[] }): Response {
+export function settingsPage(p: {
+  token: string;
+  settings: AppSettings;
+  closedDates: { date: string; note: string | null }[];
+  squareMembers: SquareMemberOption[];
+}): Response {
   const s = p.settings;
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
   const body = html`
@@ -130,6 +148,9 @@ export function settingsPage(p: { token: string; settings: AppSettings; closedDa
     <div><label>1シフトの最短（時間）</label><input name="minShiftHours" type="number" step="0.5" value="${s.minShiftHours}"></div>
     <div><label>週の始まり</label><select name="weekStartsOn">${WD.map((w, i) => html`<option value="${i}" ${i === s.weekStartsOn ? 'selected' : ''}>${w}曜</option>`)}</select></div>
   </div>
+  <h2 style="margin-top:14px">Square</h2>
+  <div class="grid"><div><label>店主のシフトも Square に登録する</label>${squareMemberField('squareOwnerTeamMemberId', p.squareMembers, s.squareOwnerTeamMemberId, '登録しない')}</div></div>
+  ${p.squareMembers.length ? '' : html`<div class="muted">Square のアクセストークンが未設定です（docs/setup.md 参照）。</div>`}
   <div style="margin-top:10px"><button class="primary">保存</button></div>
 </form>
 <div class="card"><h2>臨時休業日</h2>
@@ -141,7 +162,7 @@ export function settingsPage(p: { token: string; settings: AppSettings; closedDa
 async function saveSettings(f){const d=Object.fromEntries(new FormData(f));const n=v=>Number(v);const list=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
   await api('/api/owner/settings',{collectOpenDay:n(d.collectOpenDay),reminderDays:list(d.reminderDays).map(n),deadlineDay:n(d.deadlineDay),
     businessHours:[0,1,2,3,4,5,6].map(i=>d['bh'+i].trim()||null),handoverPoints:list(d.handoverPoints),
-    soloMaxHours:n(d.soloMaxHours),maxShiftHours:n(d.maxShiftHours),minShiftHours:n(d.minShiftHours),weekStartsOn:n(d.weekStartsOn)});alert('保存しました')}
+    soloMaxHours:n(d.soloMaxHours),maxShiftHours:n(d.maxShiftHours),minShiftHours:n(d.minShiftHours),weekStartsOn:n(d.weekStartsOn),squareOwnerTeamMemberId:(d.squareOwnerTeamMemberId||'').trim()||null});alert('保存しました')}
 </script>`;
   return page('ルール設定', body, ownerNav(p.token, '/owner/settings'));
 }
@@ -185,13 +206,13 @@ export function reviewPage(p: {
   ${p.summary.map((s) => html`<tr><td>${s.name}</td><td>${s.hours}h</td><td>${s.days}日</td><td>${s.wage === null ? '-' : `¥${s.wage.toLocaleString()}`}</td></tr>`)}
   <tr><th>合計</th><th></th><th></th><th>¥${totalWage.toLocaleString()}</th></tr></table>
   <div class="row" style="margin-top:8px">
-    <button onclick="if(confirm('いまの希望と不在日からシフト案を作り直します。手直しした内容は消えます。よろしいですか？'))api('/api/owner/generate',{month:M}).then(()=>location.reload())">希望から作り直す</button>
+    <button onclick="if(confirm('いまの希望と不在日からシフト案を作り直します。手直しした内容は消えます。${p.status === 'published' ? '（確定済みのシフトは、次に Square に反映したときに Square からも削除されます）' : ''}よろしいですか？'))api('/api/owner/generate',{month:M}).then(()=>location.reload())">希望から作り直す</button>
   </div>
 </div>
 <div class="card" id="days"></div>
 <div class="sticky">${p.status === 'published'
-    ? html`<span class="badge ok">確定済み</span> <button onclick="if(confirm('確定版をもう一度チャンネルに投稿しますか？'))api('/api/owner/publish',{month:M}).then(()=>alert('投稿しました'))">確定版を再投稿</button>`
-    : html`<button class="primary" ${p.gaps.length ? 'disabled' : ''} onclick="if(confirm('このシフトで確定し、チャンネルに投稿しますか？'))api('/api/owner/publish',{month:M}).then(()=>location.reload())">確定してチャンネルに投稿</button>
+    ? html`<span class="badge ok">確定済み</span> <button class="primary" ${p.gaps.length ? 'disabled' : ''} onclick="if(confirm('手直しした内容を Square に反映し、チャンネルに再投稿しますか？'))doPublish()">変更を Square に反映して再投稿</button>`
+    : html`<button class="primary" ${p.gaps.length ? 'disabled' : ''} onclick="if(confirm('このシフトで確定し、Square に登録してチャンネルに投稿しますか？'))doPublish()">確定して Square に登録・投稿</button>
       ${p.gaps.length ? html`<span class="muted">穴をすべて決めると確定できます</span>` : ''}`}</div>
 <script>
 const M=${jsonScript(p.month)};const DAYS=${jsonScript(p.days)};const SHIFTS=${jsonScript(p.shifts)};const CLOSURES=${jsonScript(p.closures)};
@@ -202,7 +223,7 @@ function render(){document.getElementById('days').innerHTML=DAYS.filter(d=>d.hou
   const cls=d.wd===0?'sun':d.wd===6?'sat':'';const h=d.hours;
   const rows=SHIFTS.filter(s=>s.date===d.date).map(s=>'<div class="row" data-id="'+s.id+'" style="margin:3px 0">'+staffSel(s.staffId)+
     '<select name="start">'+timeOptions(h.start,h.end,s.start)+'</select>〜<select name="end">'+timeOptions(h.start,h.end,s.end)+'</select>'+
-    '<button onclick="saveShift(this)">保存</button><button class="danger" onclick="delShift('+s.id+')">削除</button></div>').join('');
+    '<button onclick="saveShift(this)">保存</button><button class="danger" onclick="delShift('+s.id+')">削除</button>'+(s.squareShiftId?'<span class="badge ok">Square 登録済み</span>':'')+'</div>').join('');
   const cl=CLOSURES.filter(c=>c.date===d.date).map(c=>'<div class="closure">休み '+fmt(c.start)+'–'+fmt(c.end)+' <button onclick="delClosure('+c.id+')">取り消し</button></div>').join('');
   const gp=GAPS.filter(g=>g.date===d.date).map(g=>'<div class="gap"><b>穴</b> '+fmt(g.start)+'–'+fmt(g.end)+' '+
     (g.ownerAway?'<span class="muted">（店主不在日）</span>':'<button onclick="fillOwner(\\''+g.date+'\\','+g.start+','+g.end+')">店主が入る</button>')+
@@ -216,6 +237,7 @@ async function delShift(id){if(confirm('このシフトを削除しますか？'
 async function addShift(date,s,e){await api('/api/owner/shift/add',{month:M,date,staffId:null,start:s,end:e});location.reload()}
 async function fillOwner(date,s,e){await api('/api/owner/shift/add',{month:M,date,staffId:null,start:s,end:e});location.reload()}
 async function closeGap(date,s,e){await api('/api/owner/closure/add',{month:M,date,start:s,end:e});location.reload()}
+async function doPublish(){const r=await api('/api/owner/publish',{month:M});alert(r.message+(r.warnings.length?'\\n\\n注意:\\n'+r.warnings.join('\\n'):''));location.reload()}
 async function delClosure(id){await api('/api/owner/closure/delete',{id});location.reload()}
 render();
 </script>`;

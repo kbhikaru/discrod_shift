@@ -50,10 +50,30 @@ npm run deploy
 DISCORD_APP_ID=... DISCORD_BOT_TOKEN=... npm run register-commands
 ```
 
-## 4. 使い始める
+## 4. Square とつなぐ
+
+1. https://developer.squareup.com/apps →「+」でアプリを作る（名前は例: Discord シフト）
+2. 画面上部を **Production** に切り替え、**Credentials → Production Access token** を控える
+   （自分の店のアカウント用のトークン。他人に見せない）
+3. 登録:
+
+```bash
+npx wrangler secret put SQUARE_ACCESS_TOKEN
+npx wrangler secret put SQUARE_LOCATION_ID   # Square の店舗 ID（Square ダッシュボード → 店舗情報 で確認）
+```
+
+4. 管理画面の「スタッフ」で、各スタッフの「Square のチームメンバー」をプルダウンから選ぶ
+5. 店主のシフトも Square に載せたい場合は「ルール設定 → Square」で店主を選ぶ（初期値は「登録しない」）
+
+確定ボタンを押すと Square にシフトが登録・公開され、Square からスタッフに通知が届きます。
+確定後に管理画面で手直しした場合は「変更を Square に反映して再投稿」で差分だけ反映されます。
+Square で直接変更したシフトは上書きしません（注意として表示されます）。
+休暇申請はこれまでどおり Square だけで管理します。
+
+## 5. 使い始める
 
 1. スタッフ全員に Discord で `/シフト提出` を1回押してもらう → 管理画面の「登録待ち」に出てくる
-2. 店主が `/シフト管理` → 管理画面の「スタッフ」で、役割（メイン/サブ）・優先順位・上限時間を設定して登録
+2. 店主が `/シフト管理` → 管理画面の「スタッフ」で、役割（メイン/サブ）・優先順位・上限時間・Square のチームメンバーを設定して登録
 3. 「ルール設定」で募集開始日・締切・営業時間を確認
 4. 初回はホームの「手動で募集を始める」で翌月分を開始（2回目以降は自動）
 

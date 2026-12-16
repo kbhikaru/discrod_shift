@@ -241,20 +241,46 @@ export interface ShiftRow {
   staffId: string | null;
   start: number;
   end: number;
+  squareShiftId: string | null;
+  squareVersion: number | null;
 }
 
 export async function listShifts(db: D1Database, month: string): Promise<ShiftRow[]> {
   const { results } = await db
     .prepare(
-      'SELECT id, date, staff_id, start_minutes, end_minutes FROM shifts WHERE month = ? ORDER BY date, start_minutes',
+      `SELECT id, date, staff_id, start_minutes, end_minutes, square_shift_id, square_version
+       FROM shifts WHERE month = ? ORDER BY date, start_minutes`,
     )
     .bind(month)
-    .all<{ id: number; date: string; staff_id: string | null; start_minutes: number; end_minutes: number }>();
-  return results.map((r) => ({ id: r.id, date: r.date, staffId: r.staff_id, start: r.start_minutes, end: r.end_minutes }));
+    .all<{
+      id: number;
+      date: string;
+      staff_id: string | null;
+      start_minutes: number;
+      end_minutes: number;
+      square_shift_id: string | null;
+      square_version: number | null;
+    }>();
+  return results.map((r) => ({
+    id: r.id,
+    date: r.date,
+    staffId: r.staff_id,
+    start: r.start_minutes,
+    end: r.end_minutes,
+    squareShiftId: r.square_shift_id,
+    squareVersion: r.square_version,
+  }));
 }
 
 export async function replaceShifts(db: D1Database, month: string, shifts: Assignment[]): Promise<void> {
   await db.batch([
+    // Square に登録済みのシフトは、次の Square 反映で削除する
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO square_deletions (square_shift_id, month)
+         SELECT square_shift_id, month FROM shifts WHERE month = ? AND square_shift_id IS NOT NULL`,
+      )
+      .bind(month),
     db.prepare('DELETE FROM shifts WHERE month = ?').bind(month),
     db.prepare('DELETE FROM closures WHERE month = ?').bind(month),
     ...shifts.map((s) =>
@@ -288,7 +314,34 @@ export async function updateShift(
 }
 
 export async function deleteShift(db: D1Database, id: number): Promise<void> {
-  await db.prepare('DELETE FROM shifts WHERE id = ?').bind(id).run();
+  await db.batch([
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO square_deletions (square_shift_id, month)
+         SELECT square_shift_id, month FROM shifts WHERE id = ? AND square_shift_id IS NOT NULL`,
+      )
+      .bind(id),
+    db.prepare('DELETE FROM shifts WHERE id = ?').bind(id),
+  ]);
+}
+
+export async function setSquareRef(db: D1Database, id: number, squareShiftId: string, version: number): Promise<void> {
+  await db
+    .prepare('UPDATE shifts SET square_shift_id = ?, square_version = ? WHERE id = ?')
+    .bind(squareShiftId, version, id)
+    .run();
+}
+
+export async function listSquareDeletions(db: D1Database, month: string): Promise<string[]> {
+  const { results } = await db
+    .prepare('SELECT square_shift_id FROM square_deletions WHERE month = ?')
+    .bind(month)
+    .all<{ square_shift_id: string }>();
+  return results.map((r) => r.square_shift_id);
+}
+
+export async function clearSquareDeletion(db: D1Database, squareShiftId: string): Promise<void> {
+  await db.prepare('DELETE FROM square_deletions WHERE square_shift_id = ?').bind(squareShiftId).run();
 }
 
 export interface ClosureRow {

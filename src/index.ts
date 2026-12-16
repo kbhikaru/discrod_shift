@@ -18,6 +18,7 @@ import { errorPage } from './pages/html.js';
 import { awayPage, homePage, reviewPage, settingsPage, staffPage } from './pages/owner.js';
 import { monthDays, submitPage } from './pages/submit.js';
 import type { TimeRange } from './scheduler/types.js';
+import { listSquareMembers } from './square/index.js';
 import { loadSettings, saveSettings, toStoreSettings, type AppSettings } from './settings.js';
 
 class HttpError extends Error {
@@ -112,10 +113,20 @@ async function handlePage(env: Env, url: URL): Promise<Response> {
     });
   }
   if (path === '/owner/staff') {
-    return staffPage({ token, staff: await db.listStaff(env.DB), pending: await db.listPendingMembers(env.DB) });
+    return staffPage({
+      token,
+      staff: await db.listStaff(env.DB),
+      pending: await db.listPendingMembers(env.DB),
+      squareMembers: await listSquareMembers(env),
+    });
   }
   if (path === '/owner/settings') {
-    return settingsPage({ token, settings: await loadSettings(env.DB), closedDates: await db.listClosedDates(env.DB) });
+    return settingsPage({
+      token,
+      settings: await loadSettings(env.DB),
+      closedDates: await db.listClosedDates(env.DB),
+      squareMembers: await listSquareMembers(env),
+    });
   }
 
   const month = await resolveMonth(env, url.searchParams.get('month'));
@@ -170,8 +181,11 @@ async function review(env: Env, token: string, month: string): Promise<Response>
       };
     })
     .filter((s) => s.hours > 0);
-  const ownerMinutes = shifts.filter((x) => !x.staffId).reduce((a, x) => a + x.end - x.start, 0);
-  if (ownerMinutes) summary.push({ name: '店主', hours: ownerMinutes / 60, days: 0, wage: null });
+  const ownerShifts = shifts.filter((x) => !x.staffId);
+  const ownerMinutes = ownerShifts.reduce((a, x) => a + x.end - x.start, 0);
+  if (ownerMinutes) {
+    summary.push({ name: '店主', hours: ownerMinutes / 60, days: new Set(ownerShifts.map((x) => x.date)).size, wage: null });
+  }
 
   return reviewPage({ token, month, status, days: monthDays(month, store), shifts, closures, gaps, staff, ownerAway, summary });
 }
@@ -215,8 +229,7 @@ async function handleApi(env: Env, url: URL, body: Record<string, unknown>, ctx:
     case 'generate':
       return Response.json(await generateDraft(env, monthParam(body.month)));
     case 'publish':
-      await publish(env, monthParam(body.month));
-      return Response.json({ ok: true });
+      return Response.json(await publish(env, monthParam(body.month)));
     case 'away':
       await db.saveOwnerAwayDates(env.DB, monthParam(body.month), ((body.dates ?? []) as unknown[]).map(dateParam));
       return Response.json({ ok: true });
@@ -251,7 +264,8 @@ async function handleApi(env: Env, url: URL, body: Record<string, unknown>, ctx:
       return Response.json({ ok: true });
     case 'settings':
       try {
-        await saveSettings(env.DB, body as unknown as AppSettings);
+        // 画面から送られなかった項目は今の値を引き継ぐ
+        await saveSettings(env.DB, { ...(await loadSettings(env.DB)), ...(body as Partial<AppSettings>) });
       } catch (e) {
         throw new HttpError(400, (e as Error).message);
       }
